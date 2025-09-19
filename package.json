@@ -1,0 +1,28 @@
+{
+  "name": "realtimewebchat",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/valle2025/RealTimeWebChat.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/valle2025/RealTimeWebChat/issues"
+  },
+  "homepage": "https://github.com/valle2025/RealTimeWebChat#readme",
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "express": "^4.19.2",
+    "ngrok": "^5.0.0-beta.2",
+    "ws": "^8.18.3"
+  }
+}

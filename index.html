@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<title>Webchat via WebSocket</title>
+<style>
+  #chat { width: 300px; height: 400px; border: 1px solid #ccc; overflow-y: auto; margin-bottom: 5px; padding: 5px; }
+  #msg { width: 240px; }
+</style>
+</head>
+<body>
+<div id="chat"></div>
+<input id="msg" type="text" placeholder="Digite sua mensagem..."/>
+<button id="sendBtn">Enviar</button>
+
+<script>
+  const sessionId = 'sessao-usuario-123'; // Identificação da sessão (dinamizar conforme sistema)
+  const ws = new WebSocket(`${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}?sessionId=${sessionId}`);
+
+  const chat = document.getElementById('chat');
+  const msgInput = document.getElementById('msg');
+  const sendBtn = document.getElementById('sendBtn');
+
+  ws.onopen = () => {
+    appendMessage('Sistema: Conectado ao servidor WebSocket');
+  };
+
+  ws.onmessage = (event) => {
+    appendMessage('Atendimento: ' + event.data);
+  };
+
+  ws.onerror = (error) => {
+    appendMessage('Erro: ' + error.message);
+  };
+
+  ws.onclose = () => {
+    appendMessage('Sistema: Conexão WebSocket fechada');
+  };
+
+  sendBtn.onclick = () => {
+    const msg = msgInput.value.trim();
+    if (!msg) return;
+    ws.send(msg);
+    appendMessage('Você: ' + msg);
+    msgInput.value = '';
+  };
+
+  function appendMessage(text) {
+    const p = document.createElement('p');
+    p.textContent = text;
+    chat.appendChild(p);
+    chat.scrollTop = chat.scrollHeight;
+  }
+</script>
+</body>
+</html>
