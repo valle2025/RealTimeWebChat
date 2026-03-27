@@ -2,55 +2,183 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8"/>
-<title>Webchat via WebSocket</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Chat & Rastreamento</title>
 <style>
-  #chat { width: 300px; height: 400px; border: 1px solid #ccc; overflow-y: auto; margin-bottom: 5px; padding: 5px; }
-  #msg { width: 240px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+  h2 { margin-bottom: 12px; color: #333; }
+
+  /* ── Chat ── */
+  .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.15); max-width: 480px; }
+  #chat { height: 280px; border: 1px solid #ddd; border-radius: 6px; overflow-y: auto; padding: 8px; margin-bottom: 8px; background: #fafafa; }
+  #chat p { margin: 4px 0; font-size: 14px; }
+  .row { display: flex; gap: 6px; }
+  .row input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .btn-primary { background: #25D366; color: #fff; }
+  .btn-danger  { background: #e53935; color: #fff; }
+  .btn-info    { background: #1976D2; color: #fff; }
+
+  /* ── Rastreamento ── */
+  #tracker-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  #tracker-form input { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  #tracker-list { list-style: none; }
+  #tracker-list li { display: flex; justify-content: space-between; align-items: center;
+                     padding: 8px 10px; border: 1px solid #eee; border-radius: 6px;
+                     margin-bottom: 6px; background: #fafafa; font-size: 13px; }
+  #tracker-list li span { font-weight: bold; }
+  #status-result { margin-top: 10px; padding: 10px; background: #e8f5e9; border-radius: 6px;
+                   font-size: 13px; white-space: pre-wrap; display: none; }
+  .msg-ok  { color: #2e7d32; }
+  .msg-err { color: #c62828; }
 </style>
 </head>
 <body>
-<div id="chat"></div>
-<input id="msg" type="text" placeholder="Digite sua mensagem..."/>
-<button id="sendBtn">Enviar</button>
+
+<!-- ── Seção de Chat ── -->
+<div class="card">
+  <h2>💬 Chat WebSocket</h2>
+  <div id="chat"></div>
+  <div class="row">
+    <input id="msg" type="text" placeholder="Digite sua mensagem..."/>
+    <button class="btn-primary" id="sendBtn">Enviar</button>
+  </div>
+</div>
+
+<!-- ── Seção de Rastreamento ── -->
+<div class="card">
+  <h2>📦 Rastreamento dos Correios</h2>
+
+  <div id="tracker-form">
+    <input id="track-code"    type="text" placeholder="Código (ex: AA123456789BR)" maxlength="13"/>
+    <input id="track-alias"   type="text" placeholder="Apelido (opcional)"/>
+    <input id="track-phone"   type="tel"  placeholder="Celular para notificar (ex: 5511999999999)"/>
+    <div class="row">
+      <button class="btn-primary" onclick="adicionarRastreamento()">+ Rastrear</button>
+      <button class="btn-info"    onclick="consultarStatus()">🔍 Consultar agora</button>
+    </div>
+    <div id="tracker-msg"></div>
+  </div>
+
+  <h3 style="margin-bottom:8px;font-size:14px;">Rastreamentos ativos</h3>
+  <ul id="tracker-list"></ul>
+  <div id="status-result"></div>
+</div>
 
 <script>
-  const sessionId = 'sessao-usuario-123'; // Identificação da sessão (dinamizar conforme sistema)
-  const ws = new WebSocket(`${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}?sessionId=${sessionId}`);
-
+  // ── WebSocket ──
+  const sessionId = 'sessao-' + Math.random().toString(36).slice(2, 8);
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}?sessionId=${sessionId}`);
   const chat = document.getElementById('chat');
-  const msgInput = document.getElementById('msg');
-  const sendBtn = document.getElementById('sendBtn');
 
-  ws.onopen = () => {
-    appendMessage('Sistema: Conectado ao servidor WebSocket');
-  };
+  ws.onopen    = () => appendChat('Sistema: Conectado ao servidor WebSocket');
+  ws.onmessage = (e) => appendChat('Atendimento: ' + e.data);
+  ws.onerror   = () => appendChat('Erro: falha na conexão WebSocket');
+  ws.onclose   = () => appendChat('Sistema: Conexão fechada');
 
-  ws.onmessage = (event) => {
-    appendMessage('Atendimento: ' + event.data);
-  };
-
-  ws.onerror = (error) => {
-    appendMessage('Erro: ' + error.message);
-  };
-
-  ws.onclose = () => {
-    appendMessage('Sistema: Conexão WebSocket fechada');
-  };
-
-  sendBtn.onclick = () => {
-    const msg = msgInput.value.trim();
+  document.getElementById('sendBtn').onclick = () => {
+    const msg = document.getElementById('msg').value.trim();
     if (!msg) return;
     ws.send(msg);
-    appendMessage('Você: ' + msg);
-    msgInput.value = '';
+    appendChat('Você: ' + msg);
+    document.getElementById('msg').value = '';
   };
 
-  function appendMessage(text) {
+  function appendChat(text) {
     const p = document.createElement('p');
     p.textContent = text;
     chat.appendChild(p);
     chat.scrollTop = chat.scrollHeight;
   }
+
+  // ── Rastreamento ──
+  async function adicionarRastreamento() {
+    const codigo  = document.getElementById('track-code').value.trim().toUpperCase();
+    const apelido = document.getElementById('track-alias').value.trim();
+    const telefone = document.getElementById('track-phone').value.trim();
+    const msgEl   = document.getElementById('tracker-msg');
+
+    if (!codigo) { setMsg(msgEl, 'Informe o código de rastreamento.', false); return; }
+
+    const res  = await fetch('/rastreio/adicionar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigo, apelido, telefone }),
+    });
+    const data = await res.json();
+    setMsg(msgEl, data.mensagem, data.sucesso);
+    if (data.sucesso) {
+      document.getElementById('track-code').value  = '';
+      document.getElementById('track-alias').value = '';
+      document.getElementById('track-phone').value = '';
+      carregarLista();
+    }
+  }
+
+  async function removerRastreamento(codigo) {
+    const res  = await fetch(`/rastreio/remover/${codigo}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.sucesso) carregarLista();
+  }
+
+  async function consultarStatus() {
+    const codigo = document.getElementById('track-code').value.trim().toUpperCase();
+    const box    = document.getElementById('status-result');
+    if (!codigo) { box.style.display = 'none'; return; }
+
+    box.style.display = 'block';
+    box.textContent   = 'Consultando...';
+    try {
+      const res   = await fetch(`/rastreio/status/${codigo}`);
+      const data  = await res.json();
+      if (!data.sucesso) { box.textContent = '❌ ' + data.mensagem; return; }
+      if (!data.eventos.length) { box.textContent = 'Nenhum evento encontrado.'; return; }
+
+      const ev = data.eventos[0];
+      const dt = ev.dtHrCriado
+        ? new Date(ev.dtHrCriado).toLocaleString('pt-BR')
+        : '';
+      const local = ev.unidade?.endereco
+        ? `${ev.unidade.endereco.cidade || ''} - ${ev.unidade.endereco.uf || ''}`.trim()
+        : '';
+      box.textContent =
+        `📋 ${ev.descricao || 'Sem descrição'}\n` +
+        `📅 ${dt}\n` +
+        (local ? `📍 ${local}` : '') +
+        (ev.detalhe ? `\nℹ️ ${ev.detalhe}` : '');
+    } catch {
+      box.textContent = '❌ Erro ao consultar os Correios.';
+    }
+  }
+
+  async function carregarLista() {
+    const res   = await fetch('/rastreio/listar');
+    const lista = await res.json();
+    const ul    = document.getElementById('tracker-list');
+    ul.innerHTML = '';
+
+    if (!lista.length) {
+      ul.innerHTML = '<li style="color:#999">Nenhum rastreamento ativo.</li>';
+      return;
+    }
+    lista.forEach(({ codigo, apelido, ultimaConsulta }) => {
+      const li  = document.createElement('li');
+      const dt  = ultimaConsulta ? new Date(ultimaConsulta).toLocaleString('pt-BR') : '—';
+      li.innerHTML =
+        `<div><span>${apelido || codigo}</span>${apelido ? ' (' + codigo + ')' : ''}<br><small>Última consulta: ${dt}</small></div>` +
+        `<button class="btn-danger" onclick="removerRastreamento('${codigo}')">Remover</button>`;
+      ul.appendChild(li);
+    });
+  }
+
+  function setMsg(el, texto, ok) {
+    el.textContent  = texto;
+    el.className    = ok ? 'msg-ok' : 'msg-err';
+  }
+
+  // Carregar lista ao abrir
+  carregarLista();
 </script>
 </body>
 </html>
