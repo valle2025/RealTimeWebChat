@@ -1,6 +1,9 @@
 // Instalar dependências: npm install express ws body-parser
 console.log('Iniciando servidor WebSocket...');
 
+// Rastreador dos Correios
+const tracker = require('./postal-tracker');
+
 const express = require('express');
 const WebSocket = require('ws');
 const bodyParser = require('body-parser');
@@ -69,3 +72,41 @@ function enviarParaWebhook(sessionId, mensagem) {
   // Aqui você faria uma requisição HTTP para seu webhook real
   // Exemplo com fetch ou axios para enviar mensagem e sessionId
 }
+
+// ─────────────────────────────────────────────
+// Rotas de Rastreamento dos Correios
+// ─────────────────────────────────────────────
+
+// Adicionar código para rastrear
+app.post('/rastreio/adicionar', (req, res) => {
+  const { codigo, apelido, telefone } = req.body;
+  if (!codigo) {
+    return res.status(400).json({ sucesso: false, mensagem: 'Campo "codigo" obrigatório.' });
+  }
+  const resultado = tracker.adicionarRastreamento(codigo, { apelido, telefone });
+  res.json(resultado);
+});
+
+// Listar rastreamentos ativos
+app.get('/rastreio/listar', (req, res) => {
+  res.json(tracker.listarRastreamentos());
+});
+
+// Consultar status atual de um código (sem notificar)
+app.get('/rastreio/status/:codigo', async (req, res) => {
+  try {
+    const eventos = await tracker.consultarStatus(req.params.codigo);
+    res.json({ sucesso: true, eventos });
+  } catch (e) {
+    res.status(400).json({ sucesso: false, mensagem: e.message });
+  }
+});
+
+// Remover rastreamento
+app.delete('/rastreio/remover/:codigo', (req, res) => {
+  const resultado = tracker.removerRastreamento(req.params.codigo);
+  res.json(resultado);
+});
+
+// Iniciar o rastreador
+tracker.iniciar();
